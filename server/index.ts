@@ -82,6 +82,8 @@ const server = createApp({
     pm2Home: env.dshRestart.pm2Home,
     dsh: env.dsh,
   },
+  // A 股看板：默认转发到本机 8787，可用 SEQUOIA_DASHBOARD_URL 覆盖
+  sequoiaDashboard: process.env['SEQUOIA_DASHBOARD_URL'] ?? 'http://127.0.0.1:8787',
   ...(existsSync(notFoundPage) ? { notFoundPage } : {}),
 });
 

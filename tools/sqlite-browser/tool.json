@@ -1,0 +1,8 @@
+{
+  "name": "SQLite 数据浏览器",
+  "description": "只读浏览 Sequoia-X 本地数据库：18 张表分页/搜索/看结构/跑 SQL/导出 CSV。",
+  "tags": ["数据", "工具"],
+  "icon": "🗄️",
+  "status": "ready",
+  "order": 21
+}

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
 import { createApiRouter } from './api.ts';
+import { createProxy, isProxiedPath } from './proxy.ts';
 import type { Logger } from './log.ts';
 import { buildRoutes, type RouteDeps } from './routes/index.ts';
 import { FailureBudget, RateLimiter, applySecurityHeaders, clientIp } from './security.ts';
@@ -27,6 +28,8 @@ export interface AppOptions {
   /** 共享密钥;缺省或空字符串表示未配置(需要鉴权的接口会 503) */
   apiKey?: string;
   toolsCount: () => number;
+  /** A 股看板反向代理目标（如 http://127.0.0.1:8787）；缺省则不挂载 */
+  sequoiaDashboard?: string;
   /** DSH 地址接口配置 */
   dsh: RouteDeps['dsh'];
   /** DSH 重启接口配置(有副作用,带冷却) */
@@ -61,6 +64,9 @@ export function createApp(options: AppOptions): Server {
     ...(options.notFoundPage !== undefined ? { notFoundPage: options.notFoundPage } : {}),
   };
 
+  const proxy = options.sequoiaDashboard
+    ? createProxy(options.sequoiaDashboard)
+    : undefined;
   const server = createServer((req, res) => {
     void handle(req, res);
   });
@@ -83,7 +89,9 @@ export function createApp(options: AppOptions): Server {
     applySecurityHeaders(res);
 
     try {
-      if (await apiRouter(req, res, url, ip)) {
+      if (proxy && isProxiedPath(url.pathname)) {
+        await proxy(req, res, url);
+      } else if (await apiRouter(req, res, url, ip)) {
         /* 路由层已写完响应 */
       } else {
         await serveStatic(req, res, url.pathname, staticOptions);

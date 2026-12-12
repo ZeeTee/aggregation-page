@@ -25,3 +25,6 @@ coverage/
 # 编辑器 / 系统
 .DS_Store
 *.swp
+
+# 集成时的本地备份
+*.bak.sequoia

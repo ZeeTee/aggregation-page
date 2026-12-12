@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQLite 数据浏览器 · 在线工具箱</title>
+<link rel="stylesheet" href="/assets/base.css">
+<style>
+  .wrap{max-width:1600px;margin:0 auto;padding:14px 16px}
+  .frame-card{padding:0;overflow:hidden;border-radius:12px}
+  .frame-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line,#2a3040)}
+  .frame-bar .name{font-weight:600}
+  .frame-bar .meta{color:var(--muted,#8b93a7);font-size:12.5px}
+  .frame-bar .sp{flex:1}
+  .frame-bar a{font-size:13px}
+  iframe{display:block;width:100%;height:calc(100vh - 210px);min-height:560px;border:0;background:#0f1115}
+</style>
+</head>
+<body>
+<header class="site-head"><div class="inner">
+  <a class="brand" href="/">← 在线工具箱</a>
+  <p class="tagline">🗄️ SQLite 数据浏览器</p>
+</div></header>
+
+<main class="wrap">
+  <section class="card frame-card">
+    <div class="frame-bar">
+      <span class="name">Sequoia-X · data/sequoia_v2.db</span>
+      <span class="meta">只读 · 18 张表 · 支持分页 / 搜索 / 结构 / SQL 控制台 / CSV 导出</span>
+      <span class="sp"></span>
+      <a href="/tools/sequoia-x/app/db" target="_blank" rel="noopener">新窗口打开 ↗</a>
+    </div>
+    <iframe src="/tools/sequoia-x/app/db" title="SQLite 数据浏览器" loading="eager"
+            referrerpolicy="same-origin"></iframe>
+  </section>
+  <p class="meta" style="color:var(--muted,#8b93a7);font-size:12.5px;margin-top:10px">
+    页面由 Sequoia-X 的 FastAPI 提供，经 <code>/tools/sequoia-x/app/</code> 反向代理；SQL 控制台物理只读、单条 SELECT、10 秒超时、最多 500 行。
+  </p>
+</main>
+</body>
+</html>
