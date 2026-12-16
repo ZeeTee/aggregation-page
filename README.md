@@ -35,6 +35,7 @@ aggregation-page/
 │   ├── index.ts                  #   入口:环境、校验 dist、监听、信号
 │   ├── app.ts                    #   HTTP 组装(便于单测)
 │   ├── static.ts                 #   静态托管:路径穿越防护 / ETag / 分级缓存
+│   ├── proxy.ts                  #   子路径反代:/tools/sequoia-x/app、/deai
 │   ├── api.ts                    #   /api 分发:信封、体积上限、超时
 │   ├── security.ts               #   安全头、限流、真实 IP
 │   ├── log.ts                    #   JSON lines 日志
@@ -48,7 +49,7 @@ aggregation-page/
 │   ├── xhs-cards/                #   TS 工具(需后端):📕 小红书卡片,含 zip.ts
 │   ├── timestamp/                #   TS 工具:index.html + main.ts + style.css
 │   └── json-format/              #   vanilla 工具(未迁移,整目录原样拷贝)
-├── tests/                        # Vitest:11 个文件 / 148 个用例
+├── tests/                        # Vitest:12 个文件 / 172 个用例
 ├── dist/  dist-server/           # 构建产物(gitignore)
 ├── public/                       # Python 版旧产物(gitignore,回滚期保留)
 ├── deploy/                       # systemd 单元(Node 版 + Python 回滚版)
@@ -65,11 +66,11 @@ npm run build          # 构建前端(dist/)+ 服务端(dist-server/)
 npm start              # 启动服务端(需先 build;默认 127.0.0.1:8080)
 npm run preview        # 只看前端产物 http://127.0.0.1:8081
 npm run typecheck      # tsc 全量类型检查
-npm test               # Vitest(131 个用例 / 10 个文件)
-npm run smoke          # 冒烟:16 项状态码断言(--port 8080 打本机,--public 打线上)
+npm test               # Vitest(172 个用例 / 12 个文件)
+npm run smoke          # 冒烟:31 项状态码断言(--port 8080 打本机,--public 打线上)
 ```
 
-实测:构建 **约 0.19 秒**(前端 0.16s + 服务端 0.03s),131 个测试约 **13 秒**,冒烟 23 项约 0.3 秒。
+实测:构建 **约 1 秒**,172 个测试约 **20 秒**,冒烟 31 项约 1 秒。
 
 端口约定:线上服务监听 **8080**;开发模式把 API 起在 **8090**,这样 `npm run dev` 不会打扰正在运行的服务。
 
@@ -205,6 +206,8 @@ AUTH_FAILURE_BUDGET=10   # 全局失败预算:10 分钟内累计失败 10 次 �
 
 ```
 访客 → Cloudflare 边缘(自动 HTTPS)→ cloudflared 隧道 → 本机 127.0.0.1:8080(Node:静态 + /api)
+                                                             ├─ /tools/sequoia-x/app/* → 127.0.0.1:8787 (A 股看板)
+                                                             └─ /deai/*               → 127.0.0.1:8000 (wxcloud-django-tools)
 ```
 
 ```bash
@@ -218,6 +221,27 @@ npm run smoke -- --public
 
 # 隧道配置在 /etc/cloudflared/config.yml,无需开端口/备案
 ```
+
+### /deai 子路径(wxcloud-django-tools)
+
+`https://www.zeetng.cloud/deai/*` 由本服务反代到本机 Django(`127.0.0.1:8000`),
+转发时去掉 `/deai` 前缀,所以项目原有接口不变:
+
+- `GET  /deai/api/health` → 项目 `GET /api/health`
+- `POST /deai/api/rewrite` → 项目 `POST /api/rewrite`
+- 其余 `/api/*` 同理
+
+目标地址可用 `DEAI_API_URL` 覆盖(默认 `http://127.0.0.1:8000`)。Django 由
+`wxcloud-django-tools.service`(gunicorn,监听 `127.0.0.1:8000`)托管:
+
+```bash
+sudo systemctl status wxcloud-django-tools
+sudo systemctl restart wxcloud-django-tools
+```
+
+项目自身要求调用方带 `X-WX-OPENID`(由微信云托管注入);当前按项目配置
+`DEAI_ALLOW_ANONYMOUS=false`,因此从公网直接请求业务接口会返回 401,这是
+项目的身份策略而不是反代故障。探活接口 `/deai/api/health` 不需要身份。
 
 生产服务只依赖 Node 内置模块:`dist-server/index.js` 是 esbuild 打出的单文件,无 `node_modules`。
 单元文件见 `deploy/aggregation-page.service`(`MemoryMax=384M`,`Restart=always`,

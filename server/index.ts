@@ -84,6 +84,8 @@ const server = createApp({
   },
   // A 股看板：默认转发到本机 8787，可用 SEQUOIA_DASHBOARD_URL 覆盖
   sequoiaDashboard: process.env['SEQUOIA_DASHBOARD_URL'] ?? 'http://127.0.0.1:8787',
+  // 去 AI 味后端：/deai/* → 本机 Django 8000，可用 DEAI_API_URL 覆盖
+  deaiApi: process.env['DEAI_API_URL'] ?? 'http://127.0.0.1:8000',
   ...(existsSync(notFoundPage) ? { notFoundPage } : {}),
 });
 

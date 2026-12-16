@@ -5,7 +5,7 @@
  */
 
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -320,6 +320,73 @@ describe('HTTP 集成', () => {
         await page.arrayBuffer();
       },
       2,
+    );
+  });
+});
+
+describe('子路径反向代理', () => {
+  it('/deai/* 转发到 Django 并去掉前缀，保留查询串与请求体', async () => {
+    let seen: { url: string; body: string; host: string } | undefined;
+    const upstream = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk: Buffer) => {
+        body += chunk.toString();
+      });
+      req.on('end', () => {
+        seen = { url: req.url ?? '', body, host: String(req.headers.host ?? '') };
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, data: { upstream: true } }));
+      });
+    });
+    await new Promise<void>((done) => upstream.listen(0, '127.0.0.1', done));
+    const address = upstream.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+
+    try {
+      await withApp(
+        { distDir: makeDist(), deaiApi: `http://127.0.0.1:${port}` },
+        async (base) => {
+          const res = await fetch(`${base}/deai/api/rewrite?from=test`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: 'hello' }),
+          });
+          expect(res.status).toBe(200);
+          expect((await res.json()) as unknown).toEqual({ ok: true, data: { upstream: true } });
+          expect(seen?.url).toBe('/api/rewrite?from=test');
+          expect(seen?.body).toBe('{"text":"hello"}');
+          expect(seen?.host).toBe(`127.0.0.1:${port}`);
+
+          // 前缀本身也要转发到上游的 /，不能落到门户静态页
+          const root = await fetch(`${base}/deai`);
+          expect(root.status).toBe(200);
+          await root.arrayBuffer();
+          expect(seen?.url).toBe('/');
+        },
+      );
+    } finally {
+      await new Promise<void>((done) => upstream.close(() => done()));
+    }
+  });
+
+  it('/deai 上游不可用时返回 JSON 502，不影响 /api', async () => {
+    await withApp(
+      { distDir: makeDist(), deaiApi: 'http://127.0.0.1:1' },
+      async (base) => {
+        const res = await fetch(`${base}/deai/api/health`);
+        expect(res.status).toBe(502);
+        const payload = (await res.json()) as {
+          ok: boolean;
+          error: { code: string; message: string };
+        };
+        expect(payload.ok).toBe(false);
+        expect(payload.error.code).toBe('UPSTREAM_UNAVAILABLE');
+        expect(payload.error.message).toContain('去 AI 味');
+
+        const health = await fetch(`${base}/api/health`);
+        expect(health.status).toBe(200);
+        await health.arrayBuffer();
+      },
     );
   });
 });

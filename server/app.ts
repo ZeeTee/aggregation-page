@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
 import { createApiRouter } from './api.ts';
-import { createProxy, isProxiedPath } from './proxy.ts';
+import { DEAI_PROXY_PREFIX, createProxy, isProxiedPath } from './proxy.ts';
 import type { Logger } from './log.ts';
 import { buildRoutes, type RouteDeps } from './routes/index.ts';
 import { FailureBudget, RateLimiter, applySecurityHeaders, clientIp } from './security.ts';
@@ -30,6 +30,8 @@ export interface AppOptions {
   toolsCount: () => number;
   /** A 股看板反向代理目标（如 http://127.0.0.1:8787）；缺省则不挂载 */
   sequoiaDashboard?: string;
+  /** wxcloud-django-tools 反向代理目标（如 http://127.0.0.1:8000）；缺省则不挂载 */
+  deaiApi?: string;
   /** DSH 地址接口配置 */
   dsh: RouteDeps['dsh'];
   /** DSH 重启接口配置(有副作用,带冷却) */
@@ -67,6 +69,13 @@ export function createApp(options: AppOptions): Server {
   const proxy = options.sequoiaDashboard
     ? createProxy(options.sequoiaDashboard)
     : undefined;
+  const deaiProxy = options.deaiApi
+    ? createProxy(options.deaiApi, DEAI_PROXY_PREFIX, {
+        title: '去 AI 味服务未启动',
+        hint: 'sudo systemctl start wxcloud-django-tools',
+        json: true,
+      })
+    : undefined;
   const server = createServer((req, res) => {
     void handle(req, res);
   });
@@ -91,6 +100,8 @@ export function createApp(options: AppOptions): Server {
     try {
       if (proxy && isProxiedPath(url.pathname)) {
         await proxy(req, res, url);
+      } else if (deaiProxy && isProxiedPath(url.pathname, DEAI_PROXY_PREFIX)) {
+        await deaiProxy(req, res, url);
       } else if (await apiRouter(req, res, url, ip)) {
         /* 路由层已写完响应 */
       } else {

@@ -49,6 +49,8 @@ const checks: Check[] = [
   // 接口
   { path: '/api/health', expect: 200 },
   { path: '/api/tools', expect: 200 },
+  // wxcloud-django-tools 挂在 /deai 子路径（反代到本机 127.0.0.1:8000）
+  { path: '/deai/api/health', expect: 200 },
   { path: '/api/echo', expect: 405 }, // GET 不允许
   { path: '/api/echo', expect: 200, method: 'POST', body: '{"hello":"world"}', headers: { 'Content-Type': 'application/json' } },
   { path: '/api/echo', expect: 415, method: 'POST', body: 'hello', headers: { 'Content-Type': 'text/plain' } },
